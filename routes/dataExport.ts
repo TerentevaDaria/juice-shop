@@ -4,6 +4,7 @@
  */
 
 import { type Request, type Response, type NextFunction } from 'express'
+import sanitize from 'mongo-sanitize'
 
 import * as challengeUtils from '../lib/challengeUtils'
 import { type ProductModel } from '../models/product'
@@ -21,6 +22,12 @@ export function dataExport () {
         const email = loggedInUser.data.email
         const updatedEmail = email.replace(/[aeiou]/gi, '*')
 
+        if (typeof email !== 'string' || typeof updatedEmail !== 'string') {
+          throw new Error('Invalid email format')
+        }
+        const safeEmail = sanitize(email)
+        const safeUpdatedEmail = sanitize(updatedEmail)
+        
         let memories, orders, reviews
         try {
           memories = await MemoryModel.findAll({ where: { UserId: req.body.UserId } })
@@ -30,16 +37,16 @@ export function dataExport () {
         }
 
         try {
-          orders = await db.ordersCollection.find({ email: updatedEmail })
+          orders = await db.ordersCollection.find({ email: { $eq: safeUpdatedEmail } })
         } catch (error) {
-          next(new Error(`Error retrieving orders for ${updatedEmail}`))
+          next(new Error(`Error retrieving orders for ${safeUpdatedEmail}`))
           return
         }
 
         try {
-          reviews = await db.reviewsCollection.find({ author: email })
+          reviews = await db.reviewsCollection.find({ author: { $eq: safeEmail } })
         } catch (error) {
-          next(new Error(`Error retrieving reviews for ${updatedEmail}`))
+          next(new Error(`Error retrieving reviews for ${safeUpdatedEmail}`))
           return
         }
 
